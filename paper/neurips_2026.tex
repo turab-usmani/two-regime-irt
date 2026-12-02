@@ -1,0 +1,420 @@
+\documentclass{article}
+
+\PassOptionsToPackage{numbers, compress}{natbib}
+\usepackage[main, final]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\newtheorem{proposition}{Proposition}
+
+\title{Two-Regime Bayesian Item Response Theory for Adaptive Item-Level Response Prediction}
+
+\author{%
+  Turab Hussain Usmani \\
+  Independent Researcher \\
+  \texttt{turabofficial2003@gmail.com} \\
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Evaluating foundation models across heterogeneous benchmarks is computationally expensive, motivating adaptive item-level response prediction: estimating the probability $P(Y_{s,i}=1)$ that subject model $s$ solves held-out evaluation item $i$ after actively querying only $B \in \{0, 1, 3, 7, 15, 31\}$ items from a disjoint acquisition pool.
+Using the Murphy (1973) decomposition of the Brier score with an explicit within-bin discretization residual for continuous forecasts, we state the \emph{Zero-Resolution Barrier}: any predictor outputting a constant forecast across items within a suite has zero Murphy Resolution ($\text{RES} = 0$) and is lower-bounded by suite uncertainty $\text{UNC} = \bar{y}(1-\bar{y})$.
+To overcome this barrier when historical item statistics exist while guarding against small-budget variance spikes on novel suites, we present a \textbf{Two-Regime Bayesian Item Response Theory (IRT)} framework combining a \textbf{Three-Tier Item Recognition Cascade} (64-bit SHA-256 prompt hashing, 64-permutation word-shingle MinHash LSH, and a structured-feature / tag-gated 2,080-dimensional Linear Logistic Test Model with a hand-coded structural complexity fallback) with damped online Laplace-probit inference and uncertainty-weighted streaming acquisition.
+We evaluate both our 6-suite final Codabench submission (\texttt{orig\_v7}, which recorded $0.1610$ Brier ALC on its live draw) and our expanded 83-suite architecture (\texttt{v8}, which recorded $\approx 0.18$ on a separate unlogged draw), alongside standard baselines across 47 local pair evaluations (34 unique pairs across 3 suites, with pair-clustered bootstrap confidence intervals) and true refitted held-out experiments.
+Under true refitted Leave-One-Subject-Out (\texttt{Refit-LOSO}, excluding the test subject from 2PL item calibration), our IRT predictor achieves $0.1332 \pm 0.0070$ Brier ALC versus $0.2107 \pm 0.0095$ for the official Beta-binomial baseline; under adversarial prompt wrapping (\texttt{PERTURBED}), MinHash LSH recovers $0.1347$ (\texttt{v8}) and $0.1315$ (\texttt{orig\_v7}) versus $0.1969$ without LSH.
+Conversely, true refitted Leave-One-Benchmark-Out (\texttt{Refit-LOBO}) exposes two cold-start limitations: (i) strict Regime~B matches the Beta-binomial baseline ($0.2105$ for \texttt{v8}, $0.2100$ for \texttt{orig\_v7} vs.\ $0.2107$), whereas heuristic structured-tag routing into Regime~A degrades \texttt{Refit-LOBO} to $0.2662$ (\texttt{v8}) and $0.2799$ (\texttt{orig\_v7}); and (ii) keeping the predictor fixed, our active acquisition rule performs indistinguishably from uniform random selection ($|\Delta| \le 0.0006$ ALC).
+\end{abstract}
+
+\section{Introduction and Problem Formulation}
+\label{sec:intro}
+
+Full-corpus evaluation of large language models (LLMs) across reasoning, coding, and agentic benchmarks is computationally costly \cite{hendrycks2021measuring, zheng2023judging, jimenez2024swebench, polo2024tinybenchmarks}.
+Accurate low-budget item-level response prediction offers positive societal impact by reducing the compute and energy footprint of foundation model evaluation while making capability auditing more accessible.
+Unlike classical Computerized Adaptive Testing (CAT), which estimates a scalar ability $\theta_s$ or aggregate benchmark score \cite{chang1996global, rodriguez2021evaluation}, fine-grained capability auditing requires predicting \emph{item-level binary outcomes} $Y_{s,i} \in \{0, 1\}$ for every held-out item $i$ under tiny query budgets, echoing broader calls for instance-level psychometric reporting in AI evaluation \cite{burnell2023rethink}.
+
+\paragraph{Related work.}
+Classical Item Response Theory (IRT) models binary item responses via latent ability and item difficulty/discrimination parameters \cite{rasch1960probabilistic, birnbaum1968some, lord1968statistical, baker2004item}, while Explanatory IRT and the Linear Logistic Test Model (LLTM) regress item difficulty onto observable item covariates \cite{fischer1973linear, deboeck2004explanatory}.
+In NLP and LLM evaluation, \citet{rodriguez2021evaluation} applied IRT to analyze item informativeness on leaderboards, and \citet{polo2024tinybenchmarks} (\emph{tinyBenchmarks}) selected compact anchor subsets to estimate aggregate benchmark accuracy.
+More recent work directly targets predicting item-level AI evaluation outcomes: \citet{pacchiardi2024instances} train generic assessor models that predict an LLM's per-instance success from a small reference set (notably finding that random reference selection matches active strategies under small budgets); \citet{truong2025reliable} propose amortized model-based evaluation to predict item parameters from content; and \citet{zhou2025lost} introduce Pseudo-Siamese IRT (PSN-IRT) to model item-level difficulty and discriminability across large multi-benchmark response matrices.
+Our work operates in the streaming small-budget setting ($B \in \{0, 1, 3, 7, 15, 31\}$) with anonymized subject/benchmark identifiers and no persistent \texttt{item\_id}, combining lightweight CPU-only lookup/hashing with online Bayesian 2PL inference.
+
+\paragraph{Streaming problem definition and evaluation metric.}
+For each evaluation pair $(s, b)$ of subject model $s \in \mathcal{S}$ and benchmark $b \in \mathcal{B}$, distinct items are split 50/50 into a queryable \emph{acquisition pool} $\mathcal{A}_{sb}$ and a disjoint \emph{evaluation set} $\mathcal{E}_{sb}$ ($N_{sb} = |\mathcal{E}_{sb}|$).
+Across 6 cumulative label budgets $\mathcal{K} = \{B_0, B_1, B_2, B_3, B_4, B_5\} = \{0, 1, 3, 7, 15, 31\}$, an acquisition policy sequentially inspects candidate items in $\mathcal{A}_{sb}$ and queries up to $B_k$ binary outcomes $y_{s,i} \in \{0, 1\}$.
+At each checkpoint $B_k$, the predictor outputs $\hat{p}_{s,i}^{(k)} \in [0, 1]$ for all $i \in \mathcal{E}_{sb}$, scored by the Brier score \cite{brier1950verification, gneiting2007strictly} and aggregated into the \textbf{Brier Area under the Learning Curve (ALC)} via trapezoidal weights $\mathbf{w} = (0.1, 0.2, 0.2, 0.2, 0.2, 0.1)$ over normalized log-budgets $\log_2(1+B_k)/\log_2(32) \in \{0, 0.2, 0.4, 0.6, 0.8, 1.0\}$:
+\begin{equation}
+  \text{Brier}_{sb}(B_k) = \frac{1}{N_{sb}} \sum_{i \in \mathcal{E}_{sb}} \left( \hat{p}_{s,i}^{(k)} - y_{s,i} \right)^2, \qquad \text{ALC}_{sb} = \sum_{k=0}^{5} w_k \, \text{Brier}_{sb}(B_k).
+  \label{eq:brier}
+\end{equation}
+
+\paragraph{The Zero-Resolution Barrier.}
+By Murphy's decomposition \cite{murphy1973new} extended to binned continuous forecasts \cite{stephenson2008two}, partitioning predictions into $M$ bins $I_1, \dots, I_M$ with bin means $\hat{p}_m$ and empirical pass rates $\bar{y}_m$ decomposes the raw Brier score into Reliability ($\text{REL}$), Resolution ($\text{RES}$), Uncertainty ($\text{UNC} = \bar{y}_{sb}(1-\bar{y}_{sb})$), and a within-bin discretization residual $\Delta_{\text{bin}}$ capturing within-bin forecast variance and forecast--outcome covariance:
+\begin{equation}
+\begin{aligned}
+  \text{Brier}_{sb}(B_k) &= \underbrace{\frac{1}{N_{sb}}\sum_{m=1}^{M} |I_m| (\hat{p}_m - \bar{y}_m)^2}_{\text{REL}\,\downarrow} - \underbrace{\frac{1}{N_{sb}}\sum_{m=1}^{M} |I_m| (\bar{y}_m - \bar{y}_{sb})^2}_{\text{RES}\,\uparrow} \\
+  &\quad + \underbrace{\bar{y}_{sb}(1 - \bar{y}_{sb})}_{\text{UNC}} + \underbrace{\Delta_{\text{bin}}}_{\text{Within-bin residual}},
+\end{aligned}
+  \label{eq:murphy}
+\end{equation}
+where $\Delta_{\text{bin}} = \frac{1}{N_{sb}}\sum_{m=1}^{M}\sum_{i \in I_m} \big[(\hat{p}_{s,i}^{(k)} - \hat{p}_m)^2 - 2(\hat{p}_{s,i}^{(k)} - \hat{p}_m)(y_{s,i} - \bar{y}_m)\big]$, which vanishes identically when forecasts are constant within each bin (e.g., discrete or constant predictors).
+
+\begin{proposition}[Zero-Resolution Barrier]
+\label{prop:zero_res}
+Let $\mathcal{E}_{sb}$ have empirical pass rate $\bar{y}_{sb} = \frac{1}{N_{sb}}\sum_{i \in \mathcal{E}_{sb}} y_{s,i}$.
+Any predictor that outputs a constant forecast $\hat{p}_{s,i}^{(k)} = \hat{\mu}_{sb}^{(k)}$ across all $i \in \mathcal{E}_{sb}$ at budget $B_k$ has $\text{RES}_{sb}^{(k)} = 0$, $\Delta_{\text{bin}} = 0$, and satisfies $\text{Brier}_{sb}(B_k) = (\hat{\mu}_{sb}^{(k)} - \bar{y}_{sb})^2 + \bar{y}_{sb}(1 - \bar{y}_{sb}) \ge \text{UNC}_{sb}$.
+Consequently, if a predictor is item-exchangeable across all $B_k \in \mathcal{K}$, then $\text{ALC}_{sb} \ge \bar{y}_{sb}(1-\bar{y}_{sb})$.
+\end{proposition}
+
+Proposition~\ref{prop:zero_res} (proved in Appendix~\ref{app:proofs}) follows directly from Murphy's identity: beating $\text{UNC}_{sb}$ requires positive within-suite item resolution ($\text{RES} > 0$), while preventing early-budget ($B_1, B_3$) Brier spikes requires damping single-label noise in $\text{REL}$.
+
+\paragraph{Corpus, artifacts, and live evaluation forensics.}
+We use the public Measurement Data Bank \cite{aims2026measurementdb} as our sole calibration source, alongside its $6$ local development suites: MathArena \cite{balunovic2025matharena}, MMDocRAG \cite{dong2025mmdocrag}, Multi-SWE-bench \cite{zan2025multiswebench}, REAL \cite{garg2025real}, ResearchCodeBench \cite{hua2025researchcodebench}, and SWE-rebench \cite{badertdinov2025swerebench}.
+Two primary artifacts were built and evaluated (correcting an earlier draft that conflated \texttt{v7} with \texttt{v8} and misstated that \texttt{v8} was blocked by a submission quota):
+(1) \textbf{\texttt{orig\_v7}} ($1.63\text{ MB}$ compressed \texttt{.npz}), calibrated strictly on the $6$ local suites ($12,632$ stored items, $6,078$ with $n_i \ge 2$; $458$ subject keys; $571,921$ responses; no \texttt{RESP\_H64} table); this model recorded $0.1610$ on Codabench and was selected as our final Codabench submission; and
+(2) \textbf{\texttt{v8}} ($3.66\text{ MB}$ compressed \texttt{.npz}, packaged for supplementary review as \texttt{model\_weights\_v7.npz} with identical SHA-256 hash to \texttt{model\_weights\_v8.npz}), calibrated on $83$ suites from \texttt{measurement-db} after removing six $>6,500$-item suites by hand for size (listed in Table~\ref{tab:suites}, Appendix~\ref{app:details}); \texttt{v8} was scored on a separate unlogged Codabench draw ($\approx 0.18$; exact per-pair log was not retained), so \texttt{orig\_v7} was retained as the final competition submission.
+Direct audit of the \texttt{v8} weight archive confirms $71,988$ stored items (of which $49,927$ satisfy $n_i \ge 2$ and are active for Tier~1 lookup, while $22,061$ have $n_i = 1$ and are skipped at runtime), $1,917$ subject lookup keys ($1,051$ full 6-field fingerprints and $866$ \texttt{\#nr:}/\texttt{\#name:} fallback aliases), $5,889$ MinHash signatures, $5,000$ structured feature entries, and $167,554$ \texttt{RESP\_H64} hashes (Table~\ref{tab:corpus}, Appendix~\ref{app:details}).
+Forensic analysis of $5$ logged Codabench runs (\texttt{R1\_v1}, \texttt{R2\_v2}, \texttt{R3\_v3}, \texttt{R6\_v5a}, \texttt{R7\_v5b}; runs \texttt{R4\_v4} [$0.22$] and \texttt{R5\_v1} [$0.23$] were headline-only without per-pair logs; $41$ pair evaluations across $34$ unique pairs, $7$ benchmarks, $N_{sb} \in [44, 113]$, mean $58.3$) yields $f_1 = 29$ singletons and $f_2 = 3$ doubletons, giving a Chao1 lower-bound estimate \cite{chao1984nonparametric} of $\hat{S}_{\text{Chao1}} = 34 + 29^2/(2 \times 3) = 174.2$ hidden pairs with anonymized IDs and no persistent \texttt{item\_id}.
+In \texttt{build\_v8\_all.py}, the observed hidden evaluation sizes \texttt{CODABENCH\_EVAL\_SIZES} $= \{44, 50, 54, 56, 57, 58, 60, 71, 72, 75, 113\}$ were used to tag candidate suites whose per-subject half-counts matched these sizes as \texttt{is\_primary} for populating \texttt{RESP\_H64} and fitting the LLTM (disclosed as hidden-feedback leakage in Section~\ref{sec:limitations}).
+Code, weights and all results are available at \url{https://github.com/turab-usmani/two-regime-irt}.
+
+\section{Methodology: Exact Specification of the Frozen \texttt{v8} Implementation}
+\label{sec:method}
+
+To ensure exact code--paper fidelity, this section documents the frozen \texttt{v8} implementation (\texttt{model.py} and \texttt{labeling.py}) directly; architectural and routing details of \texttt{orig\_v7} are documented in Appendix~\ref{app:details}.
+
+\paragraph{Offline 2PL IRT pre-calibration.}
+For each calibrated suite, we model pass probabilities via the Two-Parameter Logistic (2PL) model \cite{rasch1960probabilistic, lord1968statistical, birnbaum1968some, baker2004item}:
+\begin{equation}
+  P(Y_{s,i} = 1 \mid \theta_s, a_i, d_i) = \sigma\left( a_i (\theta_s + d_i) \right), \qquad \sigma(z) = (1 + e^{-z})^{-1},
+  \label{eq:2pl}
+\end{equation}
+fitting ability $\theta_s$, centered easiness $d_i$ ($\frac{1}{I}\sum_i d_i = 0$), and discrimination $a_i \in [0.55, 1.85]$ via 18 regularized alternating coordinate Newton steps ($\lambda_\theta = 0.35$, $\lambda_d = 1.60$, $\lambda_a = 4.50$; per-step updates $\Delta\theta_s, \Delta d_i$ clipped to $[-1.5, 1.5]$, $a_i$ updated from iteration 4 when $S \ge 5$ with damping $0.5$).
+Because $d_i$ itself is not hard-clipped after summing steps, $118$ of the $71,988$ archived items have $|d_i| > 4.5$ (range $[-5.76, 5.45]$).
+
+\paragraph{Three-tier item recognition cascade (\texttt{\_resolve\_item}).}
+At test time, each item $i$ with prompt $T_i$ and feature string $F_i$ is resolved into $(\text{ck}_i, \hat{d}_i, \hat{a}_i, b_{\text{idx}}, v_{d,i}, \text{is\_rec})$ through three tiers:
+\begin{enumerate}
+  \item \textbf{Tier 1 (Exact \& Canonical 64-Bit SHA-256):} Matches 64-bit little-endian SHA-256 prefixes of raw stripped or NFKC-canonicalized prompts against archived items with $n_i \ge 2$ ($49,927$ active items). Matches set $\text{is\_rec} = \text{True}$ and shrink parameters via $w_i = n_i / (n_i + 3.5)$, $\hat{d}_i = w_i d_i^{\text{bank}}$, $\hat{a}_i = 1 + 0.35 w_i (a_i^{\text{bank}} - 1)$, and $v_{d,i} = 0.25 / (n_i + 3.0)$.
+  \item \textbf{Tier 2 (64-Permutation Word-Shingle MinHash LSH):} On Tier~1 misses, computes a 64-permutation MinHash signature over CRC-32 word $k$-grams ($k=3$ for $<25$ tokens, $k=5$ otherwise; $16$ bands $\times 4$ rows across $5,889$ primary signatures) \cite{broder1997resemblance, indyk1998approximate}. If the nearest neighbor $j^*$ satisfies $\hat{J}(i, j^*) \ge 0.65$, sets $\text{is\_rec} = \text{True}$ and transfers parameters with $w_{\text{fuzzy}} = \hat{J}(i, j^*)^{1.5} \frac{n_{j^*}}{n_{j^*} + 3.5}$, $\hat{d}_i = w_{\text{fuzzy}} d_{j^*}^{\text{bank}}$, $\hat{a}_i = 1 + 0.35 w_{\text{fuzzy}}(a_{j^*}^{\text{bank}} - 1)$, and $v_{d,i} = 0.15(1 - \hat{J}(i, j^*))$.
+  \item \textbf{Tier 3 (Structured Feature Lookup, Tag-Gated LLTM, and Structural Fallback):} On Tier~1--2 misses, extracts $\phi(T_i, F_i) \in \mathbb{R}^{2080}$ (32 dense structural/domain covariates plus $\ell_2$-normalized 2,048-dim signed CRC-32 hashed word/feature $n$-grams \cite{weinberger2009feature}) and computes raw LLTM easiness $r_d = \mathbf{w}_d^\top \phi(T_i, F_i)$ (ridge-fitted with $\lambda = 100.0$ on hashed features, $18.0$ on dense features, $0.01$ on intercept) and domain index $b_{\text{dom}} = \arg\max (\phi^\top \mathbf{W}_{\text{dom}})$ \cite{fischer1973linear, deboeck2004explanatory}. Three branches apply:
+  \begin{itemize}
+    \item \emph{Branch 3a (Exact \texttt{FEAT\_TABLE} hit):} If $F_i$ matches one of $5,000$ archived strings with empirical mean $f_d$ and count $f_n$, blends $\hat{d}_i = \operatorname{clip}((1-w_f)(0.40 r_d) + w_f f_d, -1.35, 1.35)$ with $w_f = \min(0.70, f_n/(f_n+5))$, $\hat{a}_i = \operatorname{clip}(1 + 0.18\,\mathbf{w}_a^\top\phi, 0.82, 1.25)$, $v_{d,i} = 0.18$, and sets $\text{is\_rec} = \text{True}$ with suite $f_b$.
+    \item \emph{Branch 3b (Structured-tag heuristic):} Otherwise, unless \texttt{STRICT\_LOBO = True}, if $F_i$ contains any of \{\texttt{competition=}, \texttt{problem\_idx=}, \texttt{lang=}, \texttt{website=}, \texttt{paper=}\}, sets $\hat{d}_i = \operatorname{clip}(0.38 r_d, -0.95, 0.95)$, $\hat{a}_i = 1.0$, $v_{d,i} = 0.18$, $b_{\text{idx}} = b_{\text{dom}}$, and $\text{is\_rec} = \text{True}$ (routing into Regime~A). As shown in Section~\ref{sec:results}, this branch false-triggers Regime~A on unseen benchmarks sharing these generic tag names.
+    \item \emph{Branch 3c (Unrecognized schema / \texttt{STRICT\_LOBO}):} Falls back to a conservative hand-coded structural complexity offset $\hat{d}_i = \operatorname{clip}(-0.06(\phi_1 - 0.65) - 0.05\phi_{16} - 0.04\phi_{15}, -0.15, 0.15)$ (using log-length $\phi_1$, math indicator $\phi_{16}$, and diff/traceback indicator $\phi_{15}$), $\hat{a}_i = 1.0$, $v_{d,i} = 0.06$, and $\text{is\_rec} = \text{False}$ (Regime~B).
+  \end{itemize}
+\end{enumerate}
+
+\paragraph{Two-regime online Bayesian inference (\texttt{predict}).}
+If the target item resolves with $\text{is\_rec} = \text{True}$ and $0 \le b_{\text{idx}} < 83$, inference uses \textbf{Regime~A}; otherwise it uses \textbf{Regime~B}.
+Before branching, for unrecognized target items ($\text{is\_rec} = \text{False}$) that were already labeled for another subject on the same \texttt{benchmark\_id}, $\hat{d}_i$ is updated via empirical log-odds shrinkage toward the cross-subject pass rate ($w_{\text{emp}} = n_{\text{same}} / (n_{\text{same}} + 2.5)$).
+
+In \textbf{Regime~A}, \texttt{\_prior\_subject\_ability} sets $(m_0, s_0)$ by checking exact 6-field fingerprint ($s_0 = 0.45$), \texttt{\#nr:} alias ($s_0 = 0.55$), or \texttt{\#name:} alias ($s_0 = 0.65$) in \texttt{SUBJ\_THETA}.
+If unmatched on $b_{\text{idx}}$, it computes $z_{\text{subj}} = 0.72\,\bar{z}_{\text{seen}} + 0.20\,z_{\text{meta}}$ ($s_{\text{mult}} = 0.75$) when the subject appears in other bank suites, or $z_{\text{subj}} = 0.22\,z_{\text{meta}}$ ($s_{\text{mult}} = 0.95$) otherwise, where $z_{\text{meta}} = \operatorname{clip}(\mathbf{w}_{\text{subj}}^\top \psi(s), -1.6, 1.6)$ uses a 17-feature metadata ridge model ($\lambda_s = 25.0$); then $m_0 = \bar{\theta}_{b} + z_{\text{subj}} \sigma_b$ and $s_0 = \min(\sigma_b s_{\text{mult}}, c_s)$ with progressive cap $c_s = 1.05$ for $n_{\text{own}} \le 1$ and $1.35$ for $n_{\text{own}} > 1$ (plus cross-subject mean calibration when $\ge 6$ other-subject labels exist and $n_{\text{own}} \le 3$).
+Given revealed outcomes $\mathcal{D}_{sb}^{(k)} = \{(i_m, y_{s,i_m})\}_{m=1}^{n_{\text{own}}}$, up to 25 damped Newton-Raphson steps (clipped to $[-1.5, 1.5]$, tolerance $10^{-6}$) minimize the strictly convex negative log-posterior ($\mathcal{L}_k''(\theta) \ge s_0^{-2} > 0$) to yield MAP estimate $\hat{\theta}_s^{(k)}$ and Laplace variance $v_\theta^{(k)} = [\mathcal{L}_k''(\hat{\theta}_s^{(k)})]^{-1}$, followed by MacKay probit-normal marginalization \cite{mackay1992evidence}:
+\begin{equation}
+  \hat{p}_{s,i}^{\text{IRT}}(B_k) = \sigma\!\left( \frac{\hat{a}_i (\hat{\theta}_s^{(k)} + \hat{d}_i)}{\sqrt{1 + \frac{\pi}{8} \hat{a}_i^2 \left(v_\theta^{(k)} + v_{d,i}\right)}} \right).
+  \label{eq:probit_marg}
+\end{equation}
+When the subject matched \texttt{SUBJ\_THETA} and a stored entry $y_{s,i}^{\text{bank}} \in [0,1]$ exists in \texttt{RESP\_H64}, \texttt{model.py} blends $\hat{p}_{s,i}^{\text{IRT}}(B_k)$ with $y_{\text{smooth}} = 0.035 + 0.930\,y_{s,i}^{\text{bank}}$ using weight $w_{\text{direct}}$:
+when no revealed labels are available to verify ($n_{\text{check}} = 0$, including at $B_0$), $w_{\text{direct}} = 0.35$ for full fingerprints and $0.20$ for \texttt{\#nr:}/\texttt{\#name:} aliases; when $n_{\text{check}} \ge 1$ with mean absolute discrepancy $\bar{e}_{\text{check}}$, $w_{\text{direct}} = \min(0.65, 0.35 + 0.06\,n_{\text{check}})$ if $\bar{e}_{\text{check}} \le 0.22$, $0.15$ if $0.22 < \bar{e}_{\text{check}} \le 0.38$, and $0.0$ if $\bar{e}_{\text{check}} > 0.38$.
+
+In \textbf{Regime~B}, the pair pass rate is anchored via a progressive Beta-binomial pseudo-count schedule $n_0(n_{\text{own}}) \in \{4.60, 3.80, 3.10\}$ (for $n_{\text{own}} \le 1$, $\le 3$, and $>3$) around $p_{\text{prior}} = \sigma(\operatorname{logit}(p_{\text{base}}) + 0.35(\mu_{0,s} - (-0.38)))$, where $p_{\text{base}} = 0.398$ (blended with other subjects' pass rate when $\ge 4$ other-subject labels exist and $n_{\text{own}} \le 5$), and combined in log-odds space with the relative item offset:
+\begin{equation}
+  \hat{p}_{\text{anchor}}^{(k)} = \frac{n_0(n_{\text{own}}) \, p_{\text{prior}} + \sum_{m=1}^{n_{\text{own}}} y_{s, i_m}}{n_0(n_{\text{own}}) + n_{\text{own}}}, \qquad
+  \hat{p}_{s,i}^{(k)} = \sigma\!\left( \operatorname{logit}\!\big(\hat{p}_{\text{anchor}}^{(k)}\big) + \hat{a}_i \big(\hat{d}_i - 0.85\,\bar{d}_{\text{own}}\big) \right).
+  \label{eq:p_anchor}
+\end{equation}
+All final outputs in both regimes are clipped to $[0.015, 0.985]$.
+
+\paragraph{Uncertainty-weighted streaming acquisition (\texttt{labeling.py}).}
+With $B_{\text{rem}}$ budget remaining and $N_{\text{rem}}$ candidates left (acquiring automatically if $N_{\text{rem}} \le B_{\text{rem}}$), we compute a deterministic 64-bit SHA-256 uniform draw $u_i \in [0, 1)$ and query item $i$ whenever \cite{lord1968statistical, mackay1992information, settles2009active}:
+\begin{equation}
+  u_i < \tau_{\text{acq}}(i) = \min\!\left(1.0, \; \frac{B_{\text{rem}}}{\max(N_{\text{rem}}, 1)} \cdot \left[0.82 + 0.36 \cdot 4\hat{p}_{s,i}^{(k)}\left(1 - \hat{p}_{s,i}^{(k)}\right)\right] \cdot m_{\text{anchor}}(i)\right),
+  \label{eq:acq_rule}
+\end{equation}
+where $m_{\text{anchor}}(i) = 1.08$ if item $i$ was already queried for another subject on $b$, else $1.0$.
+
+\paragraph{Hyperparameter selection rationale.}
+All numerical constants were selected heuristically on the 6 local development suites (rather than nested cross-validation): $p_{\text{base}} = 0.398$ and baseline logit $-0.38$ match the mean pass rate of the local pool; the metadata logit shift weight $0.35$, prior SDs $(0.45/0.55/0.65)$, caps $(1.05/1.35)$, cross-suite weights $(0.72/0.20/0.22)$, LLTM shrinkage scales $(0.40/0.38/0.18)$, centering factor $0.85$, and cross-subject shrinkage $2.5$ were hand-tuned to stabilize early-budget Brier scores; $n_0 \in \{4.60, 3.80, 3.10\}$ damps $B_1/B_3$ spikes observed under \texttt{v5}'s $n_0 = 2.86$; $y_{\text{smooth}} = 0.035 + 0.930\,y$ prevents extreme Brier penalties on stochastic flips; discrepancy gates $(0.22, 0.38)$ guard against alias collisions; and the $[0.82, 1.18]$ Fisher window and $1.08$ anchor multiplier perturb uniform streaming conservatively. Because the 3 evaluation suites are a subset of the 6 local suites, this heuristic tuning constitutes development-set overlap (Section~\ref{sec:limitations}).
+
+\section{Experimental Setup and Results}
+\label{sec:results}
+
+\paragraph{Evaluation protocol, seeds, and clustered uncertainty.}
+We evaluate locally across 8 draws (\texttt{seed=2026}, per-draw 50/50 split \texttt{seed=1000+d} for $d \in \{0,\dots,7\}$) totaling 47 pair-evaluation episodes spanning 34 unique $(s, b)$ pairs across the 3 local suites with eligible subjects ($80 \le \text{items} \le 240$): \texttt{matharena} (15 episodes, 13 unique pairs), \texttt{multi\_swebench} (16 episodes, 9 unique pairs), and \texttt{real\_webagents} (16 episodes, 12 unique pairs) (\texttt{mmdocrag} has no subjects in this band).
+Because repeated draws of the same $(s,b)$ pair are correlated, we report \textbf{pair-clustered 10,000-resample bootstrap} (\texttt{seed=20261107}) SEs and 95\% CIs over the 34 unique pairs ($\sim$15--25\% wider than episode-level CIs).
+We compare against three standard baselines: \texttt{Empirical Mean} ($0.50$ at $B_0$, sample mean for $n \ge 1$), \texttt{Laplace Beta(1,1)} ($(k+1)/(n+2)$), and the competition's \texttt{Official Beta-Binomial} baseline (\texttt{baselines/running\_mean}, prior $\text{Beta}(1.13, 1.73)$---the only baseline shipped in the starting kit; other organizer baselines, such as BLE, were not included).
+
+We run two families of experiments:
+(A) \textbf{Inference-switch ablations} on fixed weights: \texttt{LOSO} (clears \texttt{SUBJ\_THETA} and \texttt{RESP\_H64}; item parameters remain bank-wide), \texttt{PERTURBED} (\texttt{LOSO} + prompt wrapping causing 100\% Tier~1 failure), \texttt{UNSEEN\_ITEMS} (disables Tiers~1--2; decomposed into \emph{pure Regime~B LLTM}---a controlled ablation overriding \texttt{\_resolve\_item} to inject $\hat{d}_i = \operatorname{clip}(0.38\,r_d, -0.95, 0.95)$ with $\text{is\_rec}=\text{False}$ so Regime~B is forced---versus \emph{keyword-routed Regime~A}), \texttt{LOBO} (\texttt{STRICT\_LOBO = True}), and transductive \texttt{IN\_POOL} (optimistic upper bound); and
+(B) \textbf{True refitted held-out evaluations}: \textbf{\texttt{Refit-LOSO}} (refitting each suite's 2PL item parameters with the held-out subject completely excluded, while \texttt{W\_SUBJ} remains bank-wide) and \textbf{\texttt{Refit-LOBO}} (refitting the entire offline 2PL, LLTM, subject prior, LSH, and \texttt{FEAT\_TABLE} pipeline on the 5 remaining \emph{local} suites with the held-out benchmark excluded, tested on both \texttt{v8} and \texttt{orig\_v7} under both shipped keyword routing and \texttt{STRICT\_LOBO}).
+
+\begin{table}[t]
+  \caption{Controlled evaluation across 47 pair episodes (8 draws, 34 unique pairs across 3 suites; $\pm$ pair-clustered bootstrap SE and 95\% CI). $^\dagger$\texttt{IN\_POOL} is a transductive upper bound.}
+  \label{tab:scenarios}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \begin{tabular}{llcccc}
+    \toprule
+    Scenario & Variant & Brier ALC $\downarrow$ & 95\% Clustered CI & $B_0$ & $B_{31}$ \\
+    \midrule
+    \texttt{Baselines} & Empirical Mean ($B_1=0.3822$) & $0.2541 \pm 0.0139$ & $[0.2270, \, 0.2811]$ & $0.2500$ & $0.1928$ \\
+    \texttt{Baselines} & Laplace $\text{Beta}(1,1)$ & $0.2175 \pm 0.0090$ & $[0.1998, \, 0.2349]$ & $0.2500$ & $0.1922$ \\
+    \texttt{Baselines} & Official Beta-Binomial & $0.2107 \pm 0.0095$ & $[0.1922, \, 0.2292]$ & $0.2327$ & $0.1920$ \\
+    \midrule
+    \texttt{LOSO} (switch) & \texttt{v1} / \texttt{v5} & $0.2346$ / $0.1143$ & --- & $0.2459$ / $0.1423$ & $0.2297$ / $0.1003$ \\
+    \texttt{LOSO} (switch) & \texttt{orig\_v7} (6-suite final) & $\mathbf{0.1133 \pm 0.0057}$ & $[0.1024, \, 0.1250]$ & $\mathbf{0.1411}$ & $0.0990$ \\
+    \texttt{LOSO} (switch) & \texttt{v8} (83-suite) & $0.1158 \pm 0.0075$ & $[0.1023, \, 0.1313]$ & $0.1445$ & $\mathbf{0.0982}$ \\
+    \midrule
+    \texttt{PERTURBED} & \texttt{v5} / \texttt{v8} w/o Tier 2 LSH & $0.2064$ / $0.1969$ & --- & $0.2323$ / $0.2205$ & $0.1924$ / $0.1841$ \\
+    \texttt{PERTURBED} & \texttt{orig\_v7} (6-suite final) & $\mathbf{0.1315 \pm 0.0070}$ & $[0.1188, \, 0.1461]$ & $\mathbf{0.1599}$ & $\mathbf{0.1164}$ \\
+    \texttt{PERTURBED} & \texttt{v8} (83-suite) & $0.1347 \pm 0.0080$ & $[0.1203, \, 0.1512]$ & $0.1650$ & $0.1179$ \\
+    \midrule
+    \texttt{UNSEEN\_ITEMS} & \texttt{v8} w/o LLTM (Regime B) & $0.2106 \pm 0.0092$ & $[0.1926, \, 0.2285]$ & $0.2328$ & $0.1936$ \\
+    \texttt{UNSEEN\_ITEMS} & \texttt{v8} pure Regime B LLTM & $0.2032 \pm 0.0084$ & $[0.1868, \, 0.2195]$ & $0.2236$ & $0.1863$ \\
+    \texttt{UNSEEN\_ITEMS} & \texttt{v8} kw-routed (Regime A) & $0.1981 \pm 0.0094$ & $[0.1800, \, 0.2166]$ & $0.2203$ & $0.1853$ \\
+    \texttt{UNSEEN\_ITEMS} & \texttt{orig\_v7} (6-suite final) & $\mathbf{0.1832 \pm 0.0087}$ & $[0.1668, \, 0.2003]$ & $\mathbf{0.2033}$ & $\mathbf{0.1682}$ \\
+    \midrule
+    \texttt{LOBO} (switch) & \texttt{orig\_v7} (\texttt{STRICT\_LOBO}) & $0.2098 \pm 0.0092$ & $[0.1918, \, 0.2276]$ & $0.2325$ & $0.1907$ \\
+    \texttt{LOBO} (switch) & \texttt{v8} (\texttt{STRICT\_LOBO}) & $0.2104 \pm 0.0092$ & $[0.1925, \, 0.2284]$ & $0.2327$ & $0.1933$ \\
+    \midrule
+    \texttt{IN\_POOL}$^\dagger$ & \texttt{orig\_v7} / \texttt{v8} w/o \texttt{RESP} & $0.1085$ / $0.1024$ & --- & $0.1130$ / $0.1051$ & $0.1001$ / $0.0972$ \\
+    \texttt{IN\_POOL}$^\dagger$ & \texttt{v8} (with \texttt{RESP\_H64}) & $\mathbf{0.0808 \pm 0.0067}$ & $[0.0678, \, 0.0943]$ & $\mathbf{0.0861}$ & $\mathbf{0.0753}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[t]
+  \caption{True refitted held-out evaluations on the 47 pair episodes (pair-clustered bootstrap SE and 95\% CI). \texttt{Refit-LOBO} refits on the 5 remaining local suites for both \texttt{v8} and \texttt{orig\_v7}; per-suite breakdown is in Appendix~\ref{app:details} (Table~\ref{tab:persuite}).}
+  \label{tab:refit}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    True Held-Out Regime (Refitted) & Brier ALC $\downarrow$ & 95\% Clustered CI & $B_0$ & $B_3$ & $B_{31}$ & $\text{RES}_{\text{ALC}}$ \\
+    \midrule
+    Official Beta-Binomial Baseline & $0.2107 \pm 0.0095$ & $[0.1922, \, 0.2292]$ & $0.2327$ & $0.2145$ & $0.1920$ & $0.0000$ \\
+    \textbf{\texttt{Refit-LOSO}} (\texttt{v8}, 2PL excl.\ test subj.) & $\mathbf{0.1332 \pm 0.0070}$ & $[0.1201, \, 0.1475]$ & $\mathbf{0.1621}$ & $\mathbf{0.1354}$ & $\mathbf{0.1175}$ & $0.0962$ \\
+    \texttt{Refit-LOBO} (\texttt{v8}, \texttt{STRICT\_LOBO}) & $0.2105 \pm 0.0092$ & $[0.1927, \, 0.2284]$ & $0.2329$ & $0.2135$ & $0.1934$ & $0.0016$ \\
+    \texttt{Refit-LOBO} (\texttt{v8}, shipped kw-routing) & $0.2662 \pm 0.0111$ & $[0.2465, \, 0.2899]$ & $0.3352$ & $0.2743$ & $0.2084$ & $0.0058$ \\
+    \texttt{Refit-LOBO} (\texttt{orig\_v7}, \texttt{STRICT\_LOBO}) & $0.2100 \pm 0.0091$ & $[0.1922, \, 0.2278]$ & $0.2330$ & $0.2131$ & $0.1907$ & $0.0015$ \\
+    \texttt{Refit-LOBO} (\texttt{orig\_v7}, shipped kw-routing) & $0.2799 \pm 0.0124$ & $[0.2581, \, 0.3065]$ & $0.3702$ & $0.2922$ & $0.2052$ & $0.0041$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[t]
+  \caption{Acquisition policy ablation keeping the \texttt{v8} predictor fixed across identical draws (pair-clustered 95\% CI for $\Delta = \text{Active} - \text{Random}$).}
+  \label{tab:acq}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    Scenario & Active ALC & Random ALC & $\Delta_{\text{ALC}}$ (95\% CI) & Active / Rand $B_1$ & Active / Rand $B_3$ \\
+    \midrule
+    \texttt{LOSO} & $0.1158$ & $0.1154$ & $+0.0005$ $[-0.0018, +0.0033]$ & $0.1324$ / $0.1319$ & $0.1172$ / $0.1161$ \\
+    \texttt{PERTURBED} & $0.1347$ & $0.1351$ & $-0.0004$ $[-0.0022, +0.0011]$ & $0.1513$ / $0.1528$ & $0.1304$ / $0.1303$ \\
+    \texttt{UNSEEN\_ITEMS} & $0.1981$ & $0.1983$ & $-0.0002$ $[-0.0018, +0.0014]$ & $0.2079$ / $0.2079$ & $0.2004$ / $0.2014$ \\
+    \texttt{LOBO} & $0.2104$ & $0.2098$ & $+0.0006$ $[-0.0019, +0.0031]$ & $0.2236$ / $0.2233$ & $0.2133$ / $0.2134$ \\
+    \texttt{IN\_POOL}$^\dagger$ & $0.0808$ & $0.0803$ & $+0.0005$ $[-0.0001, +0.0014]$ & $0.0876$ / $0.0858$ & $0.0828$ / $0.0820$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Controlled local results and true held-out refits.}
+Tables~\ref{tab:scenarios} and~\ref{tab:refit} establish four empirical conclusions:
+(1) \emph{Recognized benchmarks with unseen subjects:} Under \textbf{\texttt{Refit-LOSO}} (excluding the held-out subject from suite 2PL calibration), 2PL IRT achieves $0.1332 \pm 0.0070$ Brier ALC ($\text{RES}_{\text{ALC}} = 0.0962$), beating the official Beta-binomial baseline ($0.2107$) by $-0.0775$ and avoiding the $B_1 = 0.3822$ variance spike of unregularized Empirical Mean ($0.2541$). Comparing \texttt{Refit-LOSO} ($0.1332$) with bank-wide \texttt{LOSO} ($0.1158$) quantifies the $-0.0174$ optimistic leakage from retaining the test subject in offline item fitting.
+(2) \emph{Prompt wrapping robustness:} Under \texttt{PERTURBED}, Tier~2 MinHash LSH recovers $0.1347$ (\texttt{v8}) and $0.1315$ (\texttt{orig\_v7}) versus $0.1969$ without LSH.
+(3) \emph{Decomposing \texttt{UNSEEN\_ITEMS}:} Forcing Regime~B with the LLTM offset (\texttt{v8 pure Regime B LLTM}, Table~\ref{tab:scenarios}) isolates a modest but statistically significant gain from the fitted LLTM alone ($0.2106 \to 0.2032$, paired $\Delta = -0.0075$, clustered 95\% CI $[-0.0131, -0.0026]$, $\text{RES}_{\text{ALC}} = 0.0151$); the remaining $-0.0051$ ($0.2032 \to 0.1981$, CI $[-0.0108, +0.0010]$) came from Branch~3b keyword routing into Regime~A on in-bank suites.
+(4) \emph{True unseen-benchmark cold start (\texttt{Refit-LOBO}):} Excluding the held-out suite from 5-suite refitting, \texttt{STRICT\_LOBO} (Regime~B) matches the Beta-binomial baseline ($0.2105$ for \texttt{v8}, $0.2100$ for \texttt{orig\_v7} vs.\ $0.2107$; per-suite breakdown in Table~\ref{tab:persuite}).
+Crucially, however, running the \emph{shipped} keyword-routing path on \texttt{Refit-LOBO} degrades Brier ALC to $\mathbf{0.2662 \pm 0.0111}$ (\texttt{v8}, $B_0 = 0.3352$; paired $\Delta = +0.0555$ vs.\ baseline, clustered 95\% CI $[+0.0324, +0.0815]$) and $\mathbf{0.2799 \pm 0.0124}$ (\texttt{orig\_v7}, $B_0 = 0.3702$) because generic tags (\texttt{competition=}, \texttt{lang=}, \texttt{website=}) false-trigger Regime~A using the wrong bank suite's prior $\bar{\theta}_b$.
+In both refits the domain classifier $\mathbf{W}_{\text{dom}}$ that picks this suite is refit on the 5 training suites, as in the shipped archives. An earlier run that left $\mathbf{W}_{\text{dom}} = 0$ (routing every tagged item to bank index~0) gave $0.2558$ for \texttt{v8}, the same conclusion.
+The exact \texttt{orig\_v7} figure depends on the refit's regularization: refitting with \texttt{train\_v7.py}'s own ridge penalties instead of \texttt{v8}'s gives $0.2704$ (\texttt{peerreview\_addendum.py}).
+
+\paragraph{Acquisition policy ablation and exact Murphy decomposition.}
+Table~\ref{tab:acq} compares our uncertainty-weighted streaming rule (Equation~\ref{eq:acq_rule}) against uniform random streaming while holding the \texttt{v8} predictor fixed.
+Across all five regimes---including at $B_1$ and $B_3$---differences are negligible ($|\Delta_{\text{ALC}}| \le 0.0006$, all clustered 95\% CIs straddling zero), corroborating \citet{pacchiardi2024instances}'s observation that random reference selection matches active selection at tiny budgets.
+Table~\ref{tab:murphy} reports the exact 10-bin Murphy decomposition (Equation~\ref{eq:murphy}) including $\Delta_{\text{bin}}$: every row reconciles $\text{REL} - \text{RES} + \text{UNC} + \Delta_{\text{bin}} = \text{Brier}$ up to rounding ($\pm 0.0001$), illustrating the mechanism motivated by Proposition~\ref{prop:zero_res} (beating $\text{UNC} = 0.1857$ via high item resolution $\text{RES} \in [0.1061, 0.1113]$ while online MAP updates cut $\text{REL}$ from $0.0663$ to $0.0245$).
+
+\begin{table}[t]
+  \caption{Exact 10-bin Murphy decomposition ($\text{Brier} = \text{REL} - \text{RES} + \text{UNC} + \Delta_{\text{bin}}$, reconciling up to rounding $\pm 0.0001$) for \texttt{v8} under \texttt{LOSO} on the 47 pair episodes (full table in Appendix~\ref{app:details}, Table~\ref{tab:murphy_full}).}
+  \label{tab:murphy}
+  \centering
+  \footnotesize
+  \begin{tabular}{lccccc}
+    \toprule
+    Checkpoint & $\text{REL} \downarrow$ & $\text{RES} \uparrow$ & $\text{UNC}$ & $\Delta_{\text{bin}}$ & $\text{Brier} \downarrow$ \\
+    \midrule
+    $B_0 = 0$ & $0.0663$ & $0.1067$ & $0.1857$ & $-0.0007$ & $0.1445$ \\
+    $B_1 = 1$ & $0.0540$ & $0.1061$ & $0.1857$ & $-0.0012$ & $0.1324$ \\
+    $B_{31} = 31$ & $0.0245$ & $0.1113$ & $0.1857$ & $-0.0006$ & $0.0982$ \\
+    \midrule
+    \textbf{ALC Summary} & $\mathbf{0.0395}$ & $\mathbf{0.1087}$ & $\mathbf{0.1857}$ & $-0.0007$ & $\mathbf{0.1158}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Live Codabench observations and version selection.}
+Across all 5 logged Codabench runs (Table~\ref{tab:progression}, Appendix~\ref{app:details}), mean Brier ALC was $0.1985$ (\texttt{R1\_v1}, leaderboard $0.1982$), $0.2314$ (\texttt{R2\_v2}), $0.2121$ (\texttt{R3\_v3}, suffering a $B_0 = 0.3546$ overconfidence blowup before Laplace marginalization), $0.1946$ (\texttt{R6\_v5a}, 8 pairs), and $0.1754$ (\texttt{R7\_v5b}, 9 pairs).
+In \texttt{v5}'s logged runs---which used \emph{only} exact 6-suite SHA-256 prompt matching (no feature-keyword routing or LLTM)---recognized pairs achieved low ALC ($0.0440$, $0.0761$, $0.0678$), whereas unrecognized pairs under $n_0 = 2.86$ exhibited $B_1/B_3$ spikes ($0.2841 \to 0.4119$).
+Subsequently, \texttt{orig\_v7} recorded $0.1610$ on its live draw while \texttt{v8} recorded $\approx 0.18$ on a separate unlogged draw, leading us to select \texttt{orig\_v7} as our final Codabench submission.
+Note that live scores also exhibit a systematic level shift relative to local scores (e.g., \texttt{v1} scored $0.1985$ live vs.\ $0.2346$ local, a $-0.036$ difference) and large draw-to-draw variance (e.g., \texttt{v5}'s $0.0192$ spread across two runs); hence single-draw live scores cannot statistically separate versions, and our controlled local benchmarks (Tables~\ref{tab:scenarios}--\ref{tab:acq}) provide the primary basis for comparison.
+
+\section{Limitations and Conclusion}
+\label{sec:limitations}
+\label{sec:conclusion}
+
+\paragraph{Limitations.}
+(1) \emph{Keyword-routing false-triggering on unseen benchmarks:} Our \texttt{Refit-LOBO} experiments expose a major flaw in both frozen submissions: heuristic structured-tag routing (\texttt{competition=}, \texttt{lang=}, \texttt{website=}) false-triggers Regime~A on novel suites, degrading Brier ALC from $0.2105 \to 0.2662$ (\texttt{v8}) and $0.2100 \to 0.2799$ (\texttt{orig\_v7}). Future revisions should restrict Regime~A strictly to verified Tier~1/2 prompt matches.
+(2) \emph{No cold-start gain over Beta-binomial on novel suites:} Under \texttt{Refit-LOBO} (\texttt{STRICT\_LOBO}), both \texttt{v8} ($0.2105$) and \texttt{orig\_v7} ($0.2100$) merely match the official Beta-binomial baseline ($0.2107$), confirming that surface prompt covariates yield minimal cross-benchmark transfer.
+(3) \emph{Null effect of myopic streaming acquisition:} Keeping the predictor fixed, Equation~\ref{eq:acq_rule} offers no statistically significant gain over uniform random streaming at $B_1, B_3$, or overall ALC (Table~\ref{tab:acq}).
+(4) \emph{Development-set tuning and hidden-feedback leakage:} Heuristic hyperparameters (Section~\ref{sec:method}) were tuned on the 6 local suites containing our 3 evaluation suites, and \texttt{build\_v8\_all.py} used observed hidden evaluation counts (\texttt{CODABENCH\_EVAL\_SIZES}) to tag \texttt{is\_primary} suites---a mild form of hidden-test feedback leakage.
+(5) \emph{Sample clustering, refit scope, and transductive bounds:} Local evaluation spans 34 unique pairs across only 3 suites (making benchmark-level clustering infeasible); \texttt{Refit-LOBO} refits on 5 local suites rather than 82 bank suites; \texttt{Refit-LOSO} retains bank-wide \texttt{W\_SUBJ}; \texttt{IN\_POOL} ($0.0808$, with \texttt{RESP\_H64} active at $B_0$) is strictly a transductive upper bound; and bank-wide \texttt{LOSO} ($0.1158$) is $0.0174$ more optimistic than \texttt{Refit-LOSO} ($0.1332$).
+(6) \emph{Model scope and safety:} Regime~A assumes unidimensional scalar ability $\theta_s \in \mathbb{R}$, MinHash LSH cannot match low-overlap semantic paraphrases, and probabilistic surrogates must never replace direct red-teaming on safety-critical tasks.
+
+\paragraph{Conclusion.}
+We documented and audited a Two-Regime Bayesian 2PL IRT framework for adaptive item-level response prediction.
+Controlled evaluations show substantial gains when items are recognized or syntactically wrapped (\texttt{Refit-LOSO} $0.1332$ and \texttt{PERTURBED} $0.1315$--$0.1347$ vs.\ $0.2107$ Beta-binomial), while true refitted \texttt{Refit-LOBO} and acquisition ablations transparently demarcate the remaining cold-start challenges: cross-benchmark difficulty transfer, eliminating heuristic Regime~A false-triggering, and designing non-myopic acquisition policies.
+
+\begin{ack}
+The author thanks the organizers of the AIMS Predictive AI Evaluation Challenge for maintaining the Measurement Data Bank and evaluation infrastructure, and the anonymous reviewers for thorough code inspection and constructive feedback that directly motivated our refitted held-out and acquisition-ablation analyses.
+Funding: This work received no external funding.
+Competing interests: The author declares no competing interests.
+\end{ack}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\newpage
+\appendix
+
+\section{Proof of Proposition 1 (Zero-Resolution Barrier)}
+\label{app:proofs}
+
+\textbf{Proof.}
+For an evaluation set $\mathcal{E}_{sb}$ of size $N_{sb}$ with binary outcomes $y_{s,i} \in \{0, 1\}$ and mean $\bar{y}_{sb} = \frac{1}{N_{sb}}\sum_{i \in \mathcal{E}_{sb}} y_{s,i}$, suppose a predictor outputs a constant forecast $\hat{p}_{s,i}^{(k)} = \hat{\mu}_{sb}^{(k)}$ for all $i \in \mathcal{E}_{sb}$.
+Expanding Equation~\ref{eq:brier} around $\bar{y}_{sb}$ yields:
+\begin{equation}
+  \text{Brier}_{sb}(B_k) = (\hat{\mu}_{sb}^{(k)} - \bar{y}_{sb})^2 + \frac{2(\hat{\mu}_{sb}^{(k)} - \bar{y}_{sb})}{N_{sb}} \sum_{i \in \mathcal{E}_{sb}} (\bar{y}_{sb} - y_{s,i}) + \frac{1}{N_{sb}} \sum_{i \in \mathcal{E}_{sb}} (y_{s,i} - \bar{y}_{sb})^2.
+\end{equation}
+The cross-term vanishes since $\sum_{i \in \mathcal{E}_{sb}} y_{s,i} = N_{sb}\bar{y}_{sb}$, and since $y_{s,i}^2 = y_{s,i}$ for $y_{s,i} \in \{0, 1\}$, the third term equals $\bar{y}_{sb}(1 - \bar{y}_{sb}) = \text{UNC}_{sb}$.
+In Equation~\ref{eq:murphy}, a constant forecast occupies a single bin $I_1 = \mathcal{E}_{sb}$ with $\hat{p}_{s,i}^{(k)} = \hat{p}_1$ for all $i$ and $\bar{y}_1 = \bar{y}_{sb}$, giving $\Delta_{\text{bin}} = 0$, $\text{RES}_{sb}^{(k)} = 0$, and $\text{REL}_{sb}^{(k)} = (\hat{\mu}_{sb}^{(k)} - \bar{y}_{sb})^2 \ge 0$.
+Summing over $k \in \{0, \dots, 5\}$ with non-negative weights $w_k$ ($\sum_{k=0}^5 w_k = 1$) gives $\text{ALC}_{sb} \ge \bar{y}_{sb}(1 - \bar{y}_{sb})$. $\square$
+
+\section{Artifact Statistics, Full Version Progression, and Per-Suite Breakdown}
+\label{app:details}
+
+\begin{table}[h]
+  \caption{Exact audited statistics of the 6 local suites, the final Codabench submission (\texttt{orig\_v7}, $1.63\text{ MB}$), and the 83-suite supplementary archive (\texttt{v8}, $3.66\text{ MB}$).}
+  \label{tab:corpus}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.8pt}
+  \begin{tabular}{llrrrl}
+    \toprule
+    Artifact & Suites & Stored & Active ($n_i \ge 2$) & Subject Keys & Extra Tables / Notes \\
+    \midrule
+    6 local suites & $6$ & $12,632$ & $6,078$ & $319$ rows & $571,921$ responses ($\bar{y} \in [0.1479, 0.6681]$) \\
+    \texttt{orig\_v7} & $6$ & $12,632$ & $6,078$ & $458$ ($264$ fp, $194$ alias) & No \texttt{RESP\_H64}; $114$ items $|d_i|>4.5$ \\
+    \texttt{v8} & $83$ & $71,988$ & $49,927$ & $1,917$ ($1,051$ fp, $866$ alias) & $167,554$ \texttt{RESP\_H64}; $118$ items $|d_i|>4.5$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[h]
+  \caption{Complete progression across all evaluated versions, including all 5 logged Codabench runs (\texttt{R1\_v1}, \texttt{R2\_v2}, \texttt{R3\_v3}, \texttt{R6\_v5a}, \texttt{R7\_v5b}; \texttt{R4\_v4} [$0.22$] and \texttt{R5\_v1} [$0.23$] were headline-only) plus live scores for \texttt{orig\_v7} and \texttt{v8}. Local Brier ALC is across 47 episodes; live scores are single-draw observations (8--9 pairs) not directly comparable across runs.}
+  \label{tab:progression}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.2pt}
+  \begin{tabular}{llccccc}
+    \toprule
+    Ver. & Core Mechanism & \texttt{LOSO} & \texttt{PERT.} & \texttt{UNSEEN} & \texttt{IN\_POOL}$^\dagger$ & Live Codabench \\
+    \midrule
+    \texttt{v1} & Subject/item offsets + random acq. & $0.2346$ & $0.2344$ & $0.2346$ & $0.2346$ & $0.1985$ (\texttt{R1\_v1}; lb $0.1982$) \\
+    \texttt{v2} & Strict pair filtering of \texttt{labeled} history & --- & --- & --- & --- & $0.2314$ (\texttt{R2\_v2}, 8 pairs) \\
+    \texttt{v3} & 6-suite Rasch MAP (no Laplace) & --- & --- & --- & --- & $0.2121$ (\texttt{R3\_v3}, $B_0=0.3546$) \\
+    \texttt{v5} & 6-suite Rasch + $\text{Beta}(1.13,1.73)$ & $0.1143$ & $0.2064$ & $0.2106$ & $0.1016$ & $0.1946$ (\texttt{R6}) / $0.1754$ (\texttt{R7}) \\
+    \texttt{orig\_v7} & 6-suite 2PL + LSH + LLTM (final) & $\mathbf{0.1133}$ & $\mathbf{0.1315}$ & $\mathbf{0.1832}$ & $0.1085$ & $\mathbf{0.1610}$ (final selection) \\
+    \texttt{v8} & 83-suite 2PL + LSH + LLTM + \texttt{RESP} & $0.1158$ & $0.1347$ & $0.1981$ & $\mathbf{0.0808}$ & $\approx 0.18$ (unlogged draw) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[h]
+  \caption{Per-suite Brier ALC breakdown for \texttt{Refit-LOBO} (\texttt{v8} and \texttt{orig\_v7}) and \texttt{UNSEEN\_ITEMS} pure Regime~B LLTM ablation across the 3 eligible local suites.}
+  \label{tab:persuite}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{lcccc}
+    \toprule
+    Regime / Variant & \texttt{matharena} ($15$) & \texttt{multi\_swebench} ($16$) & \texttt{real\_webagents} ($16$) & Overall \\
+    \midrule
+    \texttt{Refit-LOBO} (\texttt{v8}, \texttt{STRICT\_LOBO}) & $0.2436$ & $0.1967$ & $0.1933$ & $0.2105$ \\
+    \texttt{Refit-LOBO} (\texttt{v8}, shipped kw-routing) & $0.2777$ & $0.2282$ & $0.2935$ & $0.2662$ \\
+    \texttt{Refit-LOBO} (\texttt{orig\_v7}, \texttt{STRICT\_LOBO}) & $0.2418$ & $0.1987$ & $0.1916$ & $0.2100$ \\
+    \texttt{Refit-LOBO} (\texttt{orig\_v7}, shipped kw-routing) & $0.2700$ & $0.2500$ & $0.3191$ & $0.2799$ \\
+    \texttt{v8} pure Regime B LLTM ($\text{RES}_{\text{ALC}}=0.0151$) & --- & --- & --- & $0.2032$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[h]
+  \caption{Complete 6-checkpoint exact 10-bin Murphy decomposition ($\text{REL} - \text{RES} + \text{UNC} + \Delta_{\text{bin}} = \text{Brier}$, up to rounding $\pm 0.0001$) for \texttt{v8} across all 47 pair episodes.}
+  \label{tab:murphy_full}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.8pt}
+  \begin{tabular}{llccccc}
+    \toprule
+    Scenario & Checkpoint & $\text{REL} \downarrow$ & $\text{RES} \uparrow$ & $\text{UNC}$ & $\Delta_{\text{bin}}$ & $\text{Brier} \downarrow$ \\
+    \midrule
+    \texttt{LOSO} & $B_0 = 0$ / $B_1 = 1$ & $0.0663$ / $0.0540$ & $0.1067$ / $0.1061$ & $0.1857$ & $-0.0007$ / $-0.0012$ & $0.1445$ / $0.1324$ \\
+    \texttt{LOSO} & $B_3 = 3$ / $B_7 = 7$ & $0.0407$ / $0.0320$ & $0.1088$ / $0.1105$ & $0.1857$ & $-0.0005$ / $-0.0002$ & $0.1172$ / $0.1069$ \\
+    \texttt{LOSO} & $B_{15} = 15$ / $B_{31} = 31$ & $0.0256$ / $0.0245$ & $0.1091$ / $0.1113$ & $0.1857$ & $-0.0008$ / $-0.0006$ & $0.1014$ / $0.0982$ \\
+    \texttt{LOSO} & \textbf{ALC Summary} & $\mathbf{0.0395}$ & $\mathbf{0.1087}$ & $\mathbf{0.1857}$ & $-0.0007$ & $\mathbf{0.1158}$ \\
+    \texttt{PERTURBED} & \textbf{ALC Summary} & $0.0362$ & $0.0864$ & $0.1857$ & $-0.0008$ & $0.1347$ \\
+    \texttt{UNSEEN\_ITEMS} & \textbf{ALC Summary} & $0.0254$ & $0.0114$ & $0.1857$ & $-0.0015$ & $0.1981$ \\
+    \texttt{LOBO} & \textbf{ALC Summary} & $0.0267$ & $0.0017$ & $0.1857$ & $-0.0002$ & $0.2104$ \\
+    \texttt{IN\_POOL}$^\dagger$ & \textbf{ALC Summary} & $0.0252$ & $0.1299$ & $0.1857$ & $-0.0002$ & $0.0808$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Architecture of \texttt{orig\_v7} vs.\ \texttt{v8}, and reproducibility scripts.}
+\texttt{orig\_v7} ($1.63\text{ MB}$, final Codabench submission) indexes only the 6 local suites with $\text{MIN\_ITEM\_SUBJECTS} = 3$, $\text{ITEM\_REL\_K} = 4.0$, $\tau_{\text{fuzzy}} = 0.58$, fixed $n_0 = 3.40$ in Regime~B, and no \texttt{RESP\_H64} table; like \texttt{v8}, \texttt{orig\_v7} includes both Branch~3a (\texttt{FEAT\_TABLE}) and Branch~3b structured-tag routing (matching \texttt{competition=}, \texttt{problem\_idx=}, \texttt{lang=}, \texttt{website=}, \texttt{paper=}, and \texttt{tier=} via its fitted 6-suite domain classifier $\mathbf{W}_{\text{dom}}$), which explains its $0.2799$ \texttt{Refit-LOBO} degradation when routing is active.
+\texttt{v8} ($3.66\text{ MB}$) expands calibration to 83 \texttt{measurement-db} suites, lowers $\text{MIN\_ITEM\_SUBJECTS}$ to $2$, raises $\tau_{\text{fuzzy}}$ to $0.65$, adds progressive $n_0 \in \{4.60, 3.80, 3.10\}$, and adds \texttt{RESP\_H64}.
+\texttt{build\_v8\_all.py} keeps candidate suites with $\ge 50$ valid responses, $\ge 60$ items for at least one subject and a non-empty 2PL fit. On the cached data snapshot this yields 89 suites. Six of them, each with more than $6{,}500$ items (\texttt{dtap\_bench}, \texttt{erbench}, \texttt{realtimeqa}, \texttt{sgrades}, \texttt{tabarena}, \texttt{ultrafeedback}), were removed by hand for archive size; an earlier draft listed only three. The script does not encode this removal, so the final 83 suites are listed in Table~\ref{tab:suites}. We recovered the list by matching each archived suite's item count and ability mean to the candidates (\texttt{list\_v8\_suites.py}, \texttt{calibration\_suites\_v8.json}). The list includes \texttt{naturebench} and \texttt{summeval}; \texttt{ultrafeedback} is excluded.
+
+\begin{table}[h]
+  \caption{The 83 \texttt{measurement-db} suites calibrated into \texttt{v8}, in archive order ($^\ast$ = \texttt{is\_primary}: local suite or hidden-draw size match).}
+  \label{tab:suites}
+  \centering
+  \tiny
+  \setlength{\tabcolsep}{4pt}
+  \input{suites_table}
+\end{table}
+
+All scripts to reproduce calibration (\texttt{build\_v8\_all.py}), original verification (\texttt{verify\_paper\_metrics.py}), and the baseline, acquisition-ablation and refitted tables are publicly available, together with both submitted models and their weights, at \url{https://github.com/turab-usmani/two-regime-irt} (MIT license; the README maps every table to the script that produced it): \texttt{peerreview\_experiments.py} and \texttt{run\_orig\_v7\_refit\_lobo.py} write \texttt{peerreview\_verified\_results.json}; \texttt{peerreview\_addendum.py} (the \texttt{v8} \texttt{Refit-LOBO} with a fitted $\mathbf{W}_{\text{dom}}$, the alternative \texttt{orig\_v7} refit, and Tier~1 coverage) writes \texttt{peerreview\_addendum\_results.json}.
+
+\clearpage
+\input{checklist}
+
+\end{document}

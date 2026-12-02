@@ -1,0 +1,21 @@
+# Secrets: never commit tokens
+.env
+*.env
+hf_token.txt
+.hf_token
+
+# Downloaded data (fetch with fetch_data.py; upstream licenses apply)
+starting_kit/data/
+
+# Scratch weights written by the refit experiments
+_tmp_refit/
+_tmp_refit_v7/
+
+# Python and LaTeX build output
+__pycache__/
+*.pyc
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out

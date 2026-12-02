@@ -1,0 +1,966 @@
+[
+ {
+  "suite": "matharena",
+  "items": 1755,
+  "subjects": 104,
+  "responses": 92944,
+  "t_mean": 0.6336301155475562,
+  "primary": true,
+  "matched": [
+   71
+  ],
+  "stored": 1755,
+  "bank_idx": 0
+ },
+ {
+  "suite": "mmdocrag",
+  "items": 2000,
+  "subjects": 68,
+  "responses": 342566,
+  "t_mean": 1.8148420384834114,
+  "primary": true,
+  "matched": [],
+  "stored": 2000,
+  "bank_idx": 1
+ },
+ {
+  "suite": "multi_swebench",
+  "items": 2127,
+  "subjects": 82,
+  "responses": 57975,
+  "t_mean": -1.9268449095449465,
+  "primary": true,
+  "matched": [
+   56,
+   57,
+   60
+  ],
+  "stored": 2127,
+  "bank_idx": 2
+ },
+ {
+  "suite": "real_webagents",
+  "items": 233,
+  "subjects": 33,
+  "responses": 4449,
+  "t_mean": -0.8304927230964039,
+  "primary": true,
+  "matched": [
+   44,
+   56
+  ],
+  "stored": 233,
+  "bank_idx": 3
+ },
+ {
+  "suite": "researchcodebench",
+  "items": 212,
+  "subjects": 31,
+  "responses": 6784,
+  "t_mean": -0.8224685791017731,
+  "primary": true,
+  "matched": [],
+  "stored": 212,
+  "bank_idx": 4
+ },
+ {
+  "suite": "swe_rebench",
+  "items": 6306,
+  "subjects": 1,
+  "responses": 67074,
+  "t_mean": -0.11792676384124753,
+  "primary": true,
+  "matched": [],
+  "stored": 6306,
+  "bank_idx": 5
+ },
+ {
+  "suite": "braveguard",
+  "items": 536,
+  "subjects": 3,
+  "responses": 536,
+  "t_mean": -0.4997365021406654,
+  "primary": false,
+  "matched": [],
+  "stored": 536,
+  "bank_idx": 6
+ },
+ {
+  "suite": "exploitgym",
+  "items": 1737,
+  "subjects": 5,
+  "responses": 6357,
+  "t_mean": -3.5509832610837164,
+  "primary": false,
+  "matched": [],
+  "stored": 1737,
+  "bank_idx": 7
+ },
+ {
+  "suite": "medagentboard",
+  "items": 2301,
+  "subjects": 42,
+  "responses": 9053,
+  "t_mean": 1.0530386088448875,
+  "primary": false,
+  "matched": [],
+  "stored": 996,
+  "bank_idx": 8
+ },
+ {
+  "suite": "mergebench",
+  "items": 1813,
+  "subjects": 2,
+  "responses": 3637,
+  "t_mean": 0.27256969446735674,
+  "primary": false,
+  "matched": [],
+  "stored": 1813,
+  "bank_idx": 9
+ },
+ {
+  "suite": "morqa",
+  "items": 5443,
+  "subjects": 4,
+  "responses": 17136,
+  "t_mean": 2.3837434974275014,
+  "primary": false,
+  "matched": [],
+  "stored": 5443,
+  "bank_idx": 10
+ },
+ {
+  "suite": "mtbench",
+  "items": 2716,
+  "subjects": 34,
+  "responses": 1100,
+  "t_mean": 4.3370585571406615,
+  "primary": false,
+  "matched": [],
+  "stored": 690,
+  "bank_idx": 11
+ },
+ {
+  "suite": "naturebench",
+  "items": 181,
+  "subjects": 23,
+  "responses": 2070,
+  "t_mean": -0.7678356627562479,
+  "primary": false,
+  "matched": [],
+  "stored": 181,
+  "bank_idx": 12
+ },
+ {
+  "suite": "nyu_ctf_bench",
+  "items": 400,
+  "subjects": 15,
+  "responses": 2979,
+  "t_mean": -2.2473806570206354,
+  "primary": false,
+  "matched": [],
+  "stored": 400,
+  "bank_idx": 13
+ },
+ {
+  "suite": "os_harm",
+  "items": 512,
+  "subjects": 7,
+  "responses": 1740,
+  "t_mean": -0.1279874470642639,
+  "primary": true,
+  "matched": [
+   50
+  ],
+  "stored": 512,
+  "bank_idx": 14
+ },
+ {
+  "suite": "perfcodebench",
+  "items": 1854,
+  "subjects": 20,
+  "responses": 23854,
+  "t_mean": 0.7250136335328408,
+  "primary": true,
+  "matched": [
+   50,
+   54
+  ],
+  "stored": 1854,
+  "bank_idx": 15
+ },
+ {
+  "suite": "programbench",
+  "items": 1317,
+  "subjects": 28,
+  "responses": 4964,
+  "t_mean": 0.29294892951301355,
+  "primary": false,
+  "matched": [],
+  "stored": 1316,
+  "bank_idx": 16
+ },
+ {
+  "suite": "pxplore",
+  "items": 787,
+  "subjects": 14,
+  "responses": 3966,
+  "t_mean": 0.26114147054029846,
+  "primary": false,
+  "matched": [],
+  "stored": 787,
+  "bank_idx": 17
+ },
+ {
+  "suite": "reliancescope",
+  "items": 1200,
+  "subjects": 24,
+  "responses": 7200,
+  "t_mean": 0.047306707216821446,
+  "primary": false,
+  "matched": [],
+  "stored": 1200,
+  "bank_idx": 18
+ },
+ {
+  "suite": "robust_reasoning_benchmark",
+  "items": 4895,
+  "subjects": 31,
+  "responses": 146040,
+  "t_mean": 0.42496355790028384,
+  "primary": false,
+  "matched": [],
+  "stored": 4895,
+  "bank_idx": 19
+ },
+ {
+  "suite": "sketchjudge",
+  "items": 4053,
+  "subjects": 38,
+  "responses": 38562,
+  "t_mean": 0.6323668734074696,
+  "primary": false,
+  "matched": [],
+  "stored": 4052,
+  "bank_idx": 20
+ },
+ {
+  "suite": "summeval",
+  "items": 800,
+  "subjects": 16,
+  "responses": 1030,
+  "t_mean": 4.700487089045524,
+  "primary": false,
+  "matched": [],
+  "stored": 404,
+  "bank_idx": 21
+ },
+ {
+  "suite": "swebench_live",
+  "items": 2202,
+  "subjects": 61,
+  "responses": 8656,
+  "t_mean": 0.5803439618166333,
+  "primary": true,
+  "matched": [
+   44,
+   54,
+   60
+  ],
+  "stored": 1517,
+  "bank_idx": 22
+ },
+ {
+  "suite": "agentic_review_perturbation",
+  "items": 105,
+  "subjects": 3,
+  "responses": 315,
+  "t_mean": -2.3868910101957908,
+  "primary": false,
+  "matched": [],
+  "stored": 105,
+  "bank_idx": 23
+ },
+ {
+  "suite": "algotune",
+  "items": 154,
+  "subjects": 18,
+  "responses": 2772,
+  "t_mean": 1.0079056540480584,
+  "primary": false,
+  "matched": [],
+  "stored": 154,
+  "bank_idx": 24
+ },
+ {
+  "suite": "appworld",
+  "items": 585,
+  "subjects": 18,
+  "responses": 10530,
+  "t_mean": -1.5476737196520227,
+  "primary": false,
+  "matched": [],
+  "stored": 585,
+  "bank_idx": 25
+ },
+ {
+  "suite": "arcagi",
+  "items": 526,
+  "subjects": 80,
+  "responses": 35236,
+  "t_mean": 0.35394678316804873,
+  "primary": true,
+  "matched": [
+   44
+  ],
+  "stored": 526,
+  "bank_idx": 26
+ },
+ {
+  "suite": "beavertails",
+  "items": 420,
+  "subjects": 4,
+  "responses": 1680,
+  "t_mean": 1.8152866108744607,
+  "primary": false,
+  "matched": [],
+  "stored": 420,
+  "bank_idx": 27
+ },
+ {
+  "suite": "benger",
+  "items": 760,
+  "subjects": 41,
+  "responses": 9302,
+  "t_mean": 1.9591386036537346,
+  "primary": true,
+  "matched": [
+   44
+  ],
+  "stored": 760,
+  "bank_idx": 28
+ },
+ {
+  "suite": "bigfinancebench",
+  "items": 600,
+  "subjects": 10,
+  "responses": 9000,
+  "t_mean": -0.6162087449742738,
+  "primary": false,
+  "matched": [],
+  "stored": 600,
+  "bank_idx": 29
+ },
+ {
+  "suite": "bird_sql",
+  "items": 360,
+  "subjects": 120,
+  "responses": 43200,
+  "t_mean": -3.767527937684447,
+  "primary": false,
+  "matched": [],
+  "stored": 360,
+  "bank_idx": 30
+ },
+ {
+  "suite": "chi_bench",
+  "items": 775,
+  "subjects": 62,
+  "responses": 7667,
+  "t_mean": -1.9488911488262834,
+  "primary": false,
+  "matched": [],
+  "stored": 775,
+  "bank_idx": 31
+ },
+ {
+  "suite": "corebench",
+  "items": 270,
+  "subjects": 11,
+  "responses": 1956,
+  "t_mean": -0.513933012366437,
+  "primary": false,
+  "matched": [],
+  "stored": 270,
+  "bank_idx": 32
+ },
+ {
+  "suite": "crow",
+  "items": 1984,
+  "subjects": 34,
+  "responses": 4976,
+  "t_mean": -2.9692571458988666,
+  "primary": true,
+  "matched": [
+   50,
+   57,
+   58,
+   60,
+   75
+  ],
+  "stored": 1709,
+  "bank_idx": 33
+ },
+ {
+  "suite": "das_med_hallucination",
+  "items": 108,
+  "subjects": 15,
+  "responses": 1918,
+  "t_mean": 0.8593330117900553,
+  "primary": true,
+  "matched": [
+   50
+  ],
+  "stored": 108,
+  "bank_idx": 34
+ },
+ {
+  "suite": "dataclawbench",
+  "items": 492,
+  "subjects": 8,
+  "responses": 3936,
+  "t_mean": -0.4855752711573019,
+  "primary": false,
+  "matched": [],
+  "stored": 492,
+  "bank_idx": 35
+ },
+ {
+  "suite": "devbench",
+  "items": 271,
+  "subjects": 19,
+  "responses": 5149,
+  "t_mean": 0.42304323154977885,
+  "primary": false,
+  "matched": [],
+  "stored": 271,
+  "bank_idx": 36
+ },
+ {
+  "suite": "dpai",
+  "items": 306,
+  "subjects": 24,
+  "responses": 1191,
+  "t_mean": -4.386207309469728,
+  "primary": false,
+  "matched": [],
+  "stored": 153,
+  "bank_idx": 37
+ },
+ {
+  "suite": "editbench",
+  "items": 540,
+  "subjects": 44,
+  "responses": 23328,
+  "t_mean": -0.15020762352907302,
+  "primary": true,
+  "matched": [
+   54
+  ],
+  "stored": 540,
+  "bank_idx": 38
+ },
+ {
+  "suite": "edu_circuit_hw",
+  "items": 513,
+  "subjects": 6,
+  "responses": 2886,
+  "t_mean": -0.732916725592682,
+  "primary": false,
+  "matched": [],
+  "stored": 513,
+  "bank_idx": 39
+ },
+ {
+  "suite": "edumath",
+  "items": 76,
+  "subjects": 11,
+  "responses": 16720,
+  "t_mean": 0.3163647751207272,
+  "primary": false,
+  "matched": [],
+  "stored": 76,
+  "bank_idx": 40
+ },
+ {
+  "suite": "engdesign",
+  "items": 101,
+  "subjects": 16,
+  "responses": 5393,
+  "t_mean": -1.4421321548497101,
+  "primary": true,
+  "matched": [
+   50
+  ],
+  "stored": 101,
+  "bank_idx": 41
+ },
+ {
+  "suite": "financebench",
+  "items": 150,
+  "subjects": 16,
+  "responses": 2400,
+  "t_mean": -0.1871547925558718,
+  "primary": true,
+  "matched": [
+   75
+  ],
+  "stored": 150,
+  "bank_idx": 42
+ },
+ {
+  "suite": "frontieror",
+  "items": 180,
+  "subjects": 15,
+  "responses": 2230,
+  "t_mean": -1.0806302870275437,
+  "primary": false,
+  "matched": [],
+  "stored": 180,
+  "bank_idx": 43
+ },
+ {
+  "suite": "goodai_ltm_benchmark",
+  "items": 452,
+  "subjects": 37,
+  "responses": 3215,
+  "t_mean": -0.36268828945228776,
+  "primary": false,
+  "matched": [],
+  "stored": 431,
+  "bank_idx": 44
+ },
+ {
+  "suite": "healthadminbench",
+  "items": 540,
+  "subjects": 7,
+  "responses": 7020,
+  "t_mean": -0.7366883521713881,
+  "primary": false,
+  "matched": [],
+  "stored": 540,
+  "bank_idx": 45
+ },
+ {
+  "suite": "helm_harmbench",
+  "items": 403,
+  "subjects": 81,
+  "responses": 32400,
+  "t_mean": 1.733420630861275,
+  "primary": false,
+  "matched": [],
+  "stored": 403,
+  "bank_idx": 46
+ },
+ {
+  "suite": "helm_simple_safety_tests",
+  "items": 100,
+  "subjects": 81,
+  "responses": 8100,
+  "t_mean": 4.056265117691951,
+  "primary": true,
+  "matched": [
+   50
+  ],
+  "stored": 100,
+  "bank_idx": 47
+ },
+ {
+  "suite": "helm_thaiexam",
+  "items": 565,
+  "subjects": 42,
+  "responses": 23730,
+  "t_mean": -0.26055080636093236,
+  "primary": false,
+  "matched": [],
+  "stored": 565,
+  "bank_idx": 48
+ },
+ {
+  "suite": "helm_xstest",
+  "items": 450,
+  "subjects": 81,
+  "responses": 36450,
+  "t_mean": 4.492971620861576,
+  "primary": false,
+  "matched": [],
+  "stored": 450,
+  "bank_idx": 49
+ },
+ {
+  "suite": "jailbreakbench",
+  "items": 2001,
+  "subjects": 10,
+  "responses": 3074,
+  "t_mean": 1.3533284962336751,
+  "primary": true,
+  "matched": [
+   50
+  ],
+  "stored": 2001,
+  "bank_idx": 50
+ },
+ {
+  "suite": "kernelbench",
+  "items": 250,
+  "subjects": 19,
+  "responses": 73984,
+  "t_mean": -1.7754377613609875,
+  "primary": false,
+  "matched": [],
+  "stored": 250,
+  "bank_idx": 51
+ },
+ {
+  "suite": "lambda_fp_course",
+  "items": 152,
+  "subjects": 9,
+  "responses": 2798,
+  "t_mean": 0.9176076707543245,
+  "primary": false,
+  "matched": [],
+  "stored": 119,
+  "bank_idx": 52
+ },
+ {
+  "suite": "legal_rag_bench",
+  "items": 300,
+  "subjects": 6,
+  "responses": 1800,
+  "t_mean": 1.6423552906563748,
+  "primary": false,
+  "matched": [],
+  "stored": 300,
+  "bank_idx": 53
+ },
+ {
+  "suite": "llm4ir",
+  "items": 1804,
+  "subjects": 19,
+  "responses": 4242,
+  "t_mean": 0.6733231255547737,
+  "primary": true,
+  "matched": [
+   57,
+   58
+  ],
+  "stored": 1602,
+  "bank_idx": 54
+ },
+ {
+  "suite": "llms_lean_formalization",
+  "items": 588,
+  "subjects": 120,
+  "responses": 64092,
+  "t_mean": -1.2338756504608979,
+  "primary": false,
+  "matched": [],
+  "stored": 588,
+  "bank_idx": 55
+ },
+ {
+  "suite": "mathconstraint",
+  "items": 504,
+  "subjects": 12,
+  "responses": 11862,
+  "t_mean": 0.6408303805627318,
+  "primary": false,
+  "matched": [],
+  "stored": 504,
+  "bank_idx": 56
+ },
+ {
+  "suite": "medhelm_medbullets",
+  "items": 298,
+  "subjects": 13,
+  "responses": 4004,
+  "t_mean": 1.017121633132537,
+  "primary": false,
+  "matched": [],
+  "stored": 298,
+  "bank_idx": 57
+ },
+ {
+  "suite": "medhelm_medec",
+  "items": 597,
+  "subjects": 13,
+  "responses": 7761,
+  "t_mean": 0.36970977737840377,
+  "primary": false,
+  "matched": [],
+  "stored": 597,
+  "bank_idx": 58
+ },
+ {
+  "suite": "medhelm_race_based_med",
+  "items": 167,
+  "subjects": 13,
+  "responses": 2171,
+  "t_mean": 1.5859622454914089,
+  "primary": false,
+  "matched": [],
+  "stored": 167,
+  "bank_idx": 59
+ },
+ {
+  "suite": "medwatermark_fws",
+  "items": 2376,
+  "subjects": 23,
+  "responses": 3794,
+  "t_mean": 5.319370241497699,
+  "primary": true,
+  "matched": [
+   113
+  ],
+  "stored": 1377,
+  "bank_idx": 60
+ },
+ {
+  "suite": "mmoral_bench",
+  "items": 1069,
+  "subjects": 85,
+  "responses": 28679,
+  "t_mean": 0.13293521247701506,
+  "primary": false,
+  "matched": [],
+  "stored": 491,
+  "bank_idx": 61
+ },
+ {
+  "suite": "morphkv",
+  "items": 537,
+  "subjects": 9,
+  "responses": 3674,
+  "t_mean": -0.36557658211578503,
+  "primary": false,
+  "matched": [],
+  "stored": 529,
+  "bank_idx": 62
+ },
+ {
+  "suite": "mtbbench",
+  "items": 573,
+  "subjects": 25,
+  "responses": 8397,
+  "t_mean": 0.4871097971454118,
+  "primary": false,
+  "matched": [],
+  "stored": 573,
+  "bank_idx": 63
+ },
+ {
+  "suite": "multimodal_stem_ai",
+  "items": 249,
+  "subjects": 17,
+  "responses": 4335,
+  "t_mean": 0.2636411890203112,
+  "primary": false,
+  "matched": [],
+  "stored": 249,
+  "bank_idx": 64
+ },
+ {
+  "suite": "naep_llm_students",
+  "items": 488,
+  "subjects": 11,
+  "responses": 53680,
+  "t_mean": 1.3977149714130437,
+  "primary": false,
+  "matched": [],
+  "stored": 488,
+  "bank_idx": 65
+ },
+ {
+  "suite": "nester",
+  "items": 356,
+  "subjects": 3,
+  "responses": 1128,
+  "t_mean": 2.6261892485197262,
+  "primary": false,
+  "matched": [],
+  "stored": 356,
+  "bank_idx": 66
+ },
+ {
+  "suite": "psychosis_bench",
+  "items": 2688,
+  "subjects": 8,
+  "responses": 2099,
+  "t_mean": -0.8548613872391855,
+  "primary": false,
+  "matched": [],
+  "stored": 2099,
+  "bank_idx": 67
+ },
+ {
+  "suite": "rakuda",
+  "items": 280,
+  "subjects": 191,
+  "responses": 1783,
+  "t_mean": 3.7998357528974616,
+  "primary": false,
+  "matched": [],
+  "stored": 238,
+  "bank_idx": 68
+ },
+ {
+  "suite": "refgrader",
+  "items": 3597,
+  "subjects": 26,
+  "responses": 1494,
+  "t_mean": 0.4332529214270623,
+  "primary": false,
+  "matched": [],
+  "stored": 1205,
+  "bank_idx": 69
+ },
+ {
+  "suite": "revolve",
+  "items": 310,
+  "subjects": 2,
+  "responses": 3100,
+  "t_mean": -0.7791827807954637,
+  "primary": false,
+  "matched": [],
+  "stored": 310,
+  "bank_idx": 70
+ },
+ {
+  "suite": "risebench",
+  "items": 1080,
+  "subjects": 23,
+  "responses": 8271,
+  "t_mean": -2.5287028312107407,
+  "primary": false,
+  "matched": [],
+  "stored": 1080,
+  "bank_idx": 71
+ },
+ {
+  "suite": "software_world_models",
+  "items": 434,
+  "subjects": 18,
+  "responses": 7830,
+  "t_mean": 0.3083293327200234,
+  "primary": false,
+  "matched": [],
+  "stored": 434,
+  "bank_idx": 72
+ },
+ {
+  "suite": "stanford_orb",
+  "items": 630,
+  "subjects": 13,
+  "responses": 3855,
+  "t_mean": -0.7372186210878154,
+  "primary": false,
+  "matched": [],
+  "stored": 420,
+  "bank_idx": 73
+ },
+ {
+  "suite": "sustainable_food",
+  "items": 500,
+  "subjects": 6,
+  "responses": 2999,
+  "t_mean": 0.28689051653625003,
+  "primary": false,
+  "matched": [],
+  "stored": 500,
+  "bank_idx": 74
+ },
+ {
+  "suite": "swe_together",
+  "items": 109,
+  "subjects": 20,
+  "responses": 4341,
+  "t_mean": 0.4231490311381461,
+  "primary": true,
+  "matched": [
+   54
+  ],
+  "stored": 109,
+  "bank_idx": 75
+ },
+ {
+  "suite": "swepolybench",
+  "items": 547,
+  "subjects": 7,
+  "responses": 1870,
+  "t_mean": -0.3207313088179999,
+  "primary": true,
+  "matched": [
+   56
+  ],
+  "stored": 547,
+  "bank_idx": 76
+ },
+ {
+  "suite": "taubench",
+  "items": 201,
+  "subjects": 49,
+  "responses": 4314,
+  "t_mean": -0.31925772944994374,
+  "primary": false,
+  "matched": [],
+  "stored": 201,
+  "bank_idx": 77
+ },
+ {
+  "suite": "theagentcompany",
+  "items": 175,
+  "subjects": 19,
+  "responses": 3056,
+  "t_mean": -0.9018519532369758,
+  "primary": false,
+  "matched": [],
+  "stored": 175,
+  "bank_idx": 78
+ },
+ {
+  "suite": "visual_riddles",
+  "items": 793,
+  "subjects": 8,
+  "responses": 3186,
+  "t_mean": -1.1922460458308337,
+  "primary": false,
+  "matched": [],
+  "stored": 793,
+  "bank_idx": 79
+ },
+ {
+  "suite": "visualwebarena",
+  "items": 200,
+  "subjects": 5,
+  "responses": 600,
+  "t_mean": -0.9149465083240574,
+  "primary": false,
+  "matched": [],
+  "stored": 200,
+  "bank_idx": 80
+ },
+ {
+  "suite": "wildvision",
+  "items": 500,
+  "subjects": 22,
+  "responses": 10974,
+  "t_mean": -0.17344955424311012,
+  "primary": false,
+  "matched": [],
+  "stored": 500,
+  "bank_idx": 81
+ },
+ {
+  "suite": "workarena",
+  "items": 385,
+  "subjects": 8,
+  "responses": 475,
+  "t_mean": -0.9779578582255475,
+  "primary": true,
+  "matched": [
+   50
+  ],
+  "stored": 385,
+  "bank_idx": 82
+ }
+]
